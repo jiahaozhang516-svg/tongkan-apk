@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>同看 · 邀请你一起看电影</title>
+  <style>
+    :root{--paper:#F4EFE7;--top:#FBF7F0;--bottom:#EFE5D6;--card:rgba(255,253,249,.82);
+      --line:#D9CCBB;--ink:#2A2420;--muted:#8C7A6C;--accent:#2F6F6B;--accent-soft:rgba(47,111,107,.12)}
+    *{box-sizing:border-box} html,body{margin:0;min-height:100%}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+      color:var(--ink);background:linear-gradient(180deg,var(--top),var(--bottom));min-height:100vh;
+      display:flex;justify-content:center;padding:44px 18px}
+    main{width:min(100%,440px)}
+    .kicker{font:600 10px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:1.5px;color:var(--accent);margin:0 0 8px}
+    h1{font-size:26px;font-weight:500;letter-spacing:-.2px;margin:0 0 10px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;
+      -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+    .card p{margin:0}
+    .lead{font-size:13px;color:var(--muted);line-height:1.7}
+    .label{margin-top:22px;font:500 10px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:1px;color:var(--muted)}
+    .code{margin:6px 0 4px;font:600 38px/1.15 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:6px;color:var(--accent)}
+    .hint{font-size:12px;line-height:1.6;color:var(--muted);min-height:20px}
+    .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+    a.button,button{appearance:none;border:0;border-radius:12px;padding:11px 16px;font:500 13px/1.2 inherit;
+      cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+    .primary{background:var(--accent);color:#FFFDF9}
+    .soft{background:var(--accent-soft);border:1px solid rgba(47,111,107,.55);color:var(--accent)}
+    .note{margin-top:18px;padding-top:14px;border-top:1px solid rgba(140,122,108,.18);font-size:11px;line-height:1.8;color:var(--muted)}
+    .note a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(47,111,107,.35)}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+<main>
+  <p class="kicker">WATCH TOGETHER</p>
+  <h1>同看 · 邀请</h1>
+  <section class="card">
+    <p class="lead" id="lead">朋友邀请你进同一个放映室，一起看电影。</p>
+    <p class="label">邀请码 <span id="serverLabel"></span></p>
+    <p class="code" id="code">------</p>
+    <p class="hint" id="hint">正在准备邀请…</p>
+    <div class="actions" id="actions">
+      <a class="button primary" id="open" href="#">打开同看 App</a>
+      <button class="button soft" id="copy" type="button">复制邀请码</button>
+    </div>
+    <p class="note" id="note">
+      如果页面没有自动打开 App：在微信/QQ 里点右上角「···」→「在浏览器打开」，再点「打开同看 App」。<br>
+      还没安装？<a id="download" href="https://github.com/jiahaozhang516-svg/tongkan-apk/releases/latest">下载最新版 APK</a>，安装后回到这个页面再点一次。
+    </p>
+  </section>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var rawRoom = (q.get("room") || "").trim();
+  var room = /^\d{6}$/.test(rawRoom) ? rawRoom : rawRoom.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 35);
+  var server = (q.get("server") || "syncplay.pl").replace(/[^0-9A-Za-z.\-]/g, "").slice(0, 64) || "syncplay.pl";
+  var port = parseInt(q.get("port") || "8999", 10);
+  if (!(port > 0 && port < 65536)) port = 8999;
+  var ua = navigator.userAgent.toLowerCase();
+  var inWeChatOrQQ = ua.indexOf("micromessenger") >= 0 || ua.indexOf("mqqbrowser") >= 0 || ua.indexOf(" qq/") >= 0;
+  var codeEl = document.getElementById("code");
+  var hintEl = document.getElementById("hint");
+  var openEl = document.getElementById("open");
+  var copyEl = document.getElementById("copy");
+  var serverLabel = document.getElementById("serverLabel");
+
+  if (!room) {
+    codeEl.textContent = "------";
+    hintEl.textContent = "邀请链接里没有邀请码，请让朋友重新分享一次。";
+    openEl.classList.add("hidden");
+    copyEl.classList.add("hidden");
+    return;
+  }
+  codeEl.textContent = room;
+  serverLabel.textContent = "· " + server + ":" + port;
+  var deepLink = "tongkan://join?room=" + encodeURIComponent(room) + "&server=" +
+      encodeURIComponent(server) + "&port=" + encodeURIComponent(String(port));
+  openEl.href = deepLink;
+  openEl.addEventListener("click", function (e) {
+    e.preventDefault();
+    location.href = deepLink;
+  });
+  copyEl.addEventListener("click", function () {
+    var text = room;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { hintEl.textContent = "邀请码已复制。"; });
+    } else {
+      var t = document.createElement("textarea");
+      t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); hintEl.textContent = "邀请码已复制。"; } catch (e) {}
+      document.body.removeChild(t);
+    }
+  });
+  if (inWeChatOrQQ) {
+    hintEl.textContent = "请点右上角「···」→「在浏览器打开」，再点“打开同看 App”。";
+  } else {
+    hintEl.textContent = "正在尝试打开同看 App… 如果没有反应，请点下面的按钮。";
+    setTimeout(function () { location.href = deepLink; }, 450);
+  }
+})();
+</script>
+</body>
+</html>
